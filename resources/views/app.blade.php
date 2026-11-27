@@ -48,6 +48,7 @@ td{padding:11px 10px;border-top:1px solid var(--line)}tbody tr:nth-child(even) t
 .pn{display:inline-block;vertical-align:middle}.pn small{display:block;color:var(--mute);font-size:11px}
 .lk{background:none;border:0;color:var(--btn);cursor:pointer;font-weight:600;padding:2px 6px}.lk.d{color:var(--bad)}
 .tools{display:flex;gap:10px;margin:12px 0}.tools input,.tools select{margin:0;flex:1}.tools select{flex:0 0 170px}
+.inl label.fmt{flex:0 0 130px;min-width:130px}
 label{display:block;font-size:12px;font-weight:600;margin-bottom:12px}
 input,select,textarea{display:block;width:100%;margin-top:5px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--soft);font-weight:400}textarea{min-height:64px;resize:vertical}
 .tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}.tabs button{border:1px solid var(--line);background:var(--card);padding:6px 14px;border-radius:99px;cursor:pointer;font-weight:500}.tabs .on{background:var(--btn);color:#fff;border-color:var(--btn)}
@@ -191,7 +192,9 @@ pg.rep=()=>{
  const optJ=['Inbound','Outbound','Reject'].map(x=>'<option value="'+x+'"'+(x==f.j?' selected':'')+'>'+x+'</option>').join('');
  const optP=DB.produk.map(p=>'<option value="'+p.id+'"'+(String(p.id)==String(f.p)?' selected':'')+'>'+esc(p.sku+' - '+p.nama)+'</option>').join('');
  const optL=DB.lok.map(l=>'<option value="'+l.id+'"'+(String(l.id)==String(f.l)?' selected':'')+'>'+esc(l.kode)+'</option>').join('');
- const btns=adm?'<button type=button class="btn g2" onclick="window.print()">PDF</button><button type=button class="btn g" onclick="A.csv()">Excel</button>':'';
+ const aksi=adm
+  ? '<label class=fmt>Format<select id=rfmt><option value=pdf>PDF</option><option value=excel>Excel</option></select></label><button type=button class=btn onclick="A.gen(event)">Generate Report</button>'
+  : '<button class=btn>Tampilkan</button>';
  return hdr('Laporan Inventaris',adm?'Filter dan export riwayat mutasi inventaris.':'Pantau riwayat mutasi inventaris pada periode yang dipilih.')
   +'<form class="inl noprint" style="flex-wrap:wrap;align-items:flex-end" onsubmit="A.lb(event)">'
   +'<label>Start Date<input id=ld type=date value="'+(RD||defRD())+'" onchange="A.lf()"></label>'
@@ -200,8 +203,8 @@ pg.rep=()=>{
   +'<label>Produk / SKU<select id=lp_rep onchange="A.lf()"><option value="">Semua Produk</option>'+optP+'</select></label>'
   +'<label>Lokasi Rak<select id=ll onchange="A.lf()"><option value="">Semua Rak</option>'+optL+'</select></label>'
   +'<label>Cari Kata Kunci<input id=lq type=text placeholder="SKU / barang / rak..." value="'+esc(f.q)+'" oninput="A.lf(1)"></label>'
-  +'<button class=btn>'+(adm?'Generate Report':'Tampilkan')+'</button>'
-  +'<button type=button class=lk onclick="A.rf()">Reset</button>'+btns+'</form>'
+  +aksi
+  +'<button type=button class=lk onclick="A.rf()">Reset</button></form>'
   +'<div class=card id=rep_out>'+repBody()+'</div>';
 };
 A.lf=(live)=>{
@@ -220,7 +223,57 @@ A.lb=e=>{
  if(U.role=='admin')toast('Laporan berhasil dibuat.');
  draw();
 };
+A.gen=e=>{
+ e.preventDefault();
+ const d=val('ld'),s=val('ls');
+ if(!d||!s||d>s)return toast('Pilih periode yang valid. Tanggal awal tidak boleh setelah tanggal akhir.',1);
+ RD=d;RS=s;
+ A._rf={j:val('lj'),p:val('lp_rep'),l:val('ll'),q:$('#lq').value};
+ const fmt=val('rfmt')||'pdf';
+ draw();
+ if(fmt==='pdf'){A.pdf();toast('Laporan PDF diunduh.')}
+ else{if(!repRows().length)return toast('Tidak ada data pada filter ini.',1);A.csv();toast('Laporan Excel diunduh.')}
+};
 A.rf=()=>{RD=defRD();RS=ymd(0);A._rf={j:'',l:'',p:'',q:''};toast('Filter laporan direset.');draw()};
+A.pdf=()=>{
+ const rows=repRows();
+ if(!rows.length)return toast('Tidak ada data pada filter ini.',1);
+ const teks=s=>String(s??'').replace(/[^\x20-\x7E]/g,'?').replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
+ const pad=(s,n)=>String(s).slice(0,n).padEnd(n,' ');
+ const sm=j=>rows.filter(x=>x.j==j).reduce((a,x)=>a+x.q,0);
+ const pages=[],hal=[];let y=800;
+ const tambah=(t,s=10,lead=14)=>{
+  if(y<60){pages.push(hal.splice(0));y=800}
+  hal.push({t:teks(t),s,y});y-=lead;
+ };
+ tambah('LAPORAN INVENTARIS - PASOLEX STORE',16,20);
+ tambah('Periode: '+(RD||defRD())+' s/d '+RS);
+ tambah('Transaksi: '+rows.length+'   Inbound: '+sm('Inbound')+'   Outbound: '+sm('Outbound')+'   Reject: '+sm('Reject'));
+ tambah('');
+ tambah(pad('Tanggal',10)+' '+pad('Jenis',10)+' '+pad('SKU',20)+' '+pad('Barang',18)+' '+pad('Rak',8)+' Qty',10,16);
+ tambah('-'.repeat(72),10,12);
+ rows.forEach(x=>tambah(pad(x.d,10)+' '+pad(x.j,10)+' '+pad(x.sku,20)+' '+pad(x.n,18)+' '+pad(x.l,8)+' '+x.q,9,12));
+ pages.push(hal.splice(0));
+ const kids=pages.map((_,i)=>(3+3*i)+' 0 R').join(' '),obj=[];
+ obj[1]='<< /Type /Catalog /Pages 2 0 R >>';
+ obj[2]='<< /Type /Pages /Kids ['+kids+'] /Count '+pages.length+' >>';
+ pages.forEach((p,i)=>{
+  const no=3+3*i,font=no+1,isi=no+2;
+  const stream=p.map(l=>'BT /F1 '+l.s+' Tf 40 '+l.y+' Td ('+l.t+') Tj ET').join('\n');
+  obj[no]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 '+font+' 0 R >> >> /Contents '+isi+' 0 R >>';
+  obj[font]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>';
+  obj[isi]='<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream';
+ });
+ let pdf='%PDF-1.4\n',off=[0];
+ for(let i=1;i<obj.length;i++){off[i]=pdf.length;pdf+=i+' 0 obj\n'+obj[i]+'\nendobj\n'}
+ const xref=pdf.length;
+ pdf+='xref\n0 '+obj.length+'\n0000000000 65535 f \n';
+ for(let i=1;i<obj.length;i++)pdf+=String(off[i]).padStart(10,'0')+' 00000 n \n';
+ pdf+='trailer\n<< /Size '+obj.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([pdf],{type:'application/pdf'}));
+ a.download='laporan-inventaris.pdf';a.click();
+};
 A.csv=()=>{
  const r=repRows();
  if(!r.length)return toast('Tidak ada data pada filter ini.',1);
