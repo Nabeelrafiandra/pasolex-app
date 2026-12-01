@@ -32,7 +32,7 @@ Route::middleware(WebAuth::class . ':admin')->group(function () {
 });
 
 // ===================== APLIKASI STAFF GUDANG =====================
-Route::get('/gudang', fn () => view('gudang'));
+Route::redirect('/gudang', '/');
 Route::post('/gudang/login', [GudangController::class, 'login']);
 Route::get('/gudang/api/me', [GudangController::class, 'me']);
 
