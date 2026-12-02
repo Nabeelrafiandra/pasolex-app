@@ -105,9 +105,7 @@ const hdr=(t,s,a='')=>`<div class=top><div><h1>${t}</h1><p class=sub>${s}</p></d
 
 /* login */
 const loginV=()=>`<div class=lgw><span class="fl a">${flower('#dfe3ef')}</span><span class="fl b">${flower('#dfe3ef')}</span><div class=lgc><div class=lo>PASOLEX<small>STORE</small></div><div class=ps>PS</div><h1>Welcome back</h1><p class=sub>Sign in to manage your inventory</p>
-<form onsubmit="A.login(event)"><label>Username<input id=lu placeholder="Enter your username" autocomplete=username></label><label>Password<input id=lp type=password placeholder="Enter your password" autocomplete=current-password></label><p id=err class=err role=alert></p><button class=btn>LOGIN</button><a href="#" onclick="toast('Hubungi admin toko untuk mengatur ulang password.');return false">Forgot Password?</a></form>
-<div class=demo><p>Akun contoh (password 123456)</p>${['admin','pemilik'].map(r=>`<button onclick="A.fill('${r}')">${ROLE[r]}</button>`).join('')}</div></div></div>`;
-A.fill=r=>{$('#lu').value=r;$('#lp').value='123456'};
+<form onsubmit="A.login(event)"><label>Username<input id=lu placeholder="Enter your username" autocomplete=username></label><label>Password<input id=lp type=password placeholder="Enter your password" autocomplete=current-password></label><p id=err class=err role=alert></p><button class=btn>LOGIN</button><a href="#" onclick="toast('Hubungi admin toko untuk mengatur ulang password.');return false">Forgot Password?</a></form></div></div>`;
 A.login=async e=>{e.preventDefault();$('#err').textContent='';try{U=await api('/login','POST',{username:val('lu'),password:$('#lp').value});await load();P='dash';draw()}catch(x){U=null;$('#err').textContent=x.message}};
 A.out=()=>modal('Keluar dari akun?','<p class=sub style="margin:0 0 18px;font-size:14px">Anda akan keluar dari Pasolex Store dan perlu login lagi untuk melanjutkan.</p><button class=btn onclick="A.out2()">Ya, keluar</button> <button class=lk onclick="A.close()">Batal</button>');
 A.out2=()=>{api('/logout','POST').catch(()=>{}).then(()=>location.reload())};
