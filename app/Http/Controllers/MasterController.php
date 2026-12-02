@@ -242,6 +242,27 @@ class MasterController extends Controller
         return $this->ok();
     }
 
+    public function updatePassword(Request $r, string $role, string $id): JsonResponse
+    {
+        if (!isset(self::AKUN[$role])) {
+            return $this->gagal('Peran tidak valid.');
+        }
+
+        [$tabel, $pk] = self::AKUN[$role];
+        $password = (string) $r->input('password');
+
+        if (mb_strlen($password) < 6) {
+            return $this->gagal('Password baru minimal 6 karakter.');
+        }
+        if (!DB::table($tabel)->where($pk, (int) $id)->exists()) {
+            return $this->gagal('Akun tidak ditemukan.', 404);
+        }
+
+        DB::table($tabel)->where($pk, (int) $id)->update(['password' => Hash::make($password)]);
+
+        return $this->ok();
+    }
+
     public function destroyAkun(Request $r, string $role, string $id): JsonResponse
     {
         if (!isset(self::AKUN[$role])) {

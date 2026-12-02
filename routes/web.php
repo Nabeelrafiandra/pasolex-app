@@ -29,6 +29,7 @@ Route::middleware(WebAuth::class . ':admin')->group(function () {
     Route::delete('/api/master/{type}/{id}', [MasterController::class, 'destroy']);
     Route::post('/api/akun', [MasterController::class, 'storeAkun']);
     Route::delete('/api/akun/{role}/{id}', [MasterController::class, 'destroyAkun']);
+    Route::put('/api/akun/{role}/{id}/password', [MasterController::class, 'updatePassword']);
 });
 
 // ===================== APLIKASI STAFF GUDANG =====================
