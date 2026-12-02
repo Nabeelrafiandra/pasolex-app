@@ -28,7 +28,7 @@ main{padding:28px 34px 40px;min-width:0}
 .btn{background:var(--btn);color:#fff;border:0;border-radius:8px;padding:9px 16px;font-weight:600;cursor:pointer}.btn:hover{filter:brightness(1.12)}
 .btn.w{background:var(--card);color:var(--ink);border:1px solid var(--line)}.btn.g{background:#1f8f5f}.btn.g2{background:#1d7a52}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}.card h3{margin:0 0 4px;font-size:16px}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}.stats.s3{grid-template-columns:repeat(3,1fr)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}.stats.s3{grid-template-columns:repeat(3,1fr)}.stats.s5{grid-template-columns:repeat(5,1fr)}
 .st{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:flex;gap:12px;align-items:center}
 .st i{width:36px;height:36px;border-radius:10px;background:var(--soft);display:grid;place-items:center;font-style:normal;font-weight:700;color:var(--btn)}
 .st small{color:var(--mute);font-size:12px;display:block}.st b{font-size:26px;line-height:1.15;display:block;letter-spacing:-.5px}
@@ -151,7 +151,9 @@ const stokTab=()=>{const rows=DB.produk.filter(p=>(p.sku+p.nama).toLowerCase().i
  return tbl(['PRODUK / SKU','LOKASI RAK','TERSEDIA','STATUS','DIPERBARUI'],rows.map(p=>{const ls=DB.stok.filter(s=>s.p==p.id&&s.q>0).sort((a,b)=>b.q-a.q),[st,c]=stat(p.id),w=by(DB.warna,'id',p.w).n;
  return [`<span class=av style="--c:${wc(w)}"></span><span class=pn><b>${esc(p.nama)}</b><small>${esc(p.sku)} · ${esc(w)} · ${esc(by(DB.ukuran,'id',p.u).n)}</small></span>`,ls.length?esc(by(DB.lok,'id',ls[0].l).kode)+(ls.length>1?` +${ls.length-1}`:''):'-',`<b style="${tot(p.id)==0?'color:var(--bad)':''}">${tot(p.id)}</b>`,`<span class="pill ${c}">${st}</span>`,lastT(p.id)?fd(lastT(p.id)):'-']}))};
 const rusakTab=()=>`<h3>Riwayat Barang Rusak</h3><p class=sub style="margin-bottom:8px">Dicatat oleh staff gudang.</p>${tbl(['Tanggal','Produk','Rak','Qty','Jenis Kerusakan','Tindak Lanjut','Petugas'],DB.rusak.slice().reverse().map(x=>[fd(x.t),esc(pn(x.p)),esc(by(DB.lok,'id',x.l).kode),x.q,esc(by(DB.kategori,'id',x.k).n),esc(by(DB.tindak,'id',x.f).n),esc(x.by)]))}`;
-const opTab=()=>`<h3>Riwayat Stock Opname</h3><p class=sub style="margin-bottom:8px">Hasil hitung fisik dari staff gudang. Setiap opname langsung menyesuaikan stok rak.</p>${tbl(['Tanggal','Produk','Rak','Stok Sistem','Stok Fisik','Selisih','Alasan','Petugas'],DB.adj.slice().reverse().map(a=>[fd(a.t),esc(pn(a.p)),esc(by(DB.lok,'id',a.l).kode),a.sis,a.fis,`<b style="color:${a.sel<0?'var(--bad)':a.sel>0?'var(--ok)':'inherit'}">${a.sel>0?'+':''}${a.sel}</b>`,esc(a.alasan||'-'),esc(a.by)]))}`;
+const jAdj=a=>String(a.alasan||'').startsWith('Adjustment: ')?'Adjustment':'Opname';
+const alAdj=a=>String(a.alasan||'').replace(/^Adjustment: /,'');
+const opTab=()=>`<h3>Riwayat Stock Opname &amp; Adjustment</h3><p class=sub style="margin-bottom:8px">Opname = hasil hitung fisik (stok diganti sesuai hitungan). Adjustment = koreksi manual tambah/kurang dengan alasan wajib.</p>${tbl(['Tanggal','Jenis','Produk','Rak','Stok Sistem','Stok Sesudah','Selisih','Alasan','Petugas'],DB.adj.slice().reverse().map(a=>[fd(a.t),jAdj(a),esc(pn(a.p)),esc(by(DB.lok,'id',a.l).kode),a.sis,a.fis,`<b style="color:${a.sel<0?'var(--bad)':a.sel>0?'var(--ok)':'inherit'}">${a.sel>0?'+':''}${a.sel}</b>`,esc(alAdj(a)||'-'),esc(a.by)]))}`;
 pg.inv=()=>{const ps=DB.produk,low=ps.filter(p=>stat(p.id)[0]=='Menipis').length,out=ps.filter(p=>stat(p.id)[0]=='Habis').length;
  const tab=(k,l)=>`<button class="${IT==k?'on':''}" onclick="IT='${k}';draw()">${l}</button>`;
  return hdr('Inventory','Pantau stok, lokasi, dan ketersediaan barang secara real-time.')+
@@ -162,7 +164,10 @@ A.hint=()=>{};
 /* reports */
 A._rf={j:'',l:'',p:'',q:''};
 const defRD=()=>moves().reduce((m,x)=>x.t.slice(0,10)<m?x.t.slice(0,10):m,ymd(0));
-const repRows=()=>moves().filter(x=>{
+const repSrc=()=>[...moves(),...DB.adj.map(a=>({p:a.p,l:a.l,t:a.t,q:+a.sel,j:jAdj(a)}))];
+const JENIS=['Inbound','Outbound','Reject','Opname','Adjustment'];
+const sgn=n=>n>0?'+'+n:String(n);
+const repRows=()=>repSrc().filter(x=>{
  const d=x.t.slice(0,10),f=A._rf;
  if(d<(RD||defRD())||d>RS)return false;
  if(f.j&&x.j!=f.j)return false;
@@ -173,7 +178,7 @@ const repRows=()=>moves().filter(x=>{
   if(!((p.sku||'')+' '+(p.nama||'')+' '+(l.kode||'')+' '+x.j).toLowerCase().includes(f.q.trim().toLowerCase()))return false;
  }
  return true;
-}).map(x=>{
+}).sort((a,b)=>b.t.localeCompare(a.t)).map(x=>{
  const p=by(DB.produk,'id',x.p)||{},l=by(DB.lok,'id',x.l)||{};
  return {d:x.t.slice(0,10).split('-').reverse().join('/'),j:x.j,sku:p.sku||'-',n:p.nama||'-',l:l.kode||'-',q:x.q};
 });
@@ -182,16 +187,14 @@ const repBody=()=>{
  return '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">'
   +'<h3 style="margin:0">Inventory Movement Preview</h3>'
   +'<span class=sub style="margin:0">Menampilkan '+R.length+' transaksi</span></div>'
-  +'<div class="stats s3" style="margin:8px 0">'
-  +'<div class=st><small>Inbound</small><b>'+sm('Inbound')+'</b><small>pcs</small></div>'
-  +'<div class=st><small>Outbound</small><b>'+sm('Outbound')+'</b><small>pcs</small></div>'
-  +'<div class=st><small>Reject</small><b>'+sm('Reject')+'</b><small>pcs</small></div></div>'
+  +'<div class="stats s3 s5" style="margin:8px 0">'
+  +JENIS.map(j=>'<div class=st><small>'+j+'</small><b>'+(j=='Opname'||j=='Adjustment'?sgn(sm(j)):sm(j))+'</b><small>'+(j=='Opname'||j=='Adjustment'?'selisih pcs':'pcs')+'</small></div>').join('')+'</div>'
   +tbl(['Tanggal','Jenis Mutasi','SKU','Barang','Lokasi Rak','Qty'],
-   R.map(x=>[x.d,'<span style="'+(x.j=='Reject'?'color:var(--bad)':'')+'">'+x.j+'</span>',x.sku,esc(x.n),x.l,x.q]));
+   R.map(x=>[x.d,'<span style="'+(x.j=='Reject'?'color:var(--bad)':'')+'">'+x.j+'</span>',x.sku,esc(x.n),x.l,(x.j=='Opname'||x.j=='Adjustment')?sgn(x.q):x.q]));
 };
 pg.rep=()=>{
- const adm=U.role=='admin',f=A._rf;
- const optJ=['Inbound','Outbound','Reject'].map(x=>'<option value="'+x+'"'+(x==f.j?' selected':'')+'>'+x+'</option>').join('');
+ const adm=U.role=='admin'||U.role=='pemilik',f=A._rf;
+ const optJ=JENIS.map(x=>'<option value="'+x+'"'+(x==f.j?' selected':'')+'>'+x+'</option>').join('');
  const optP=DB.produk.map(p=>'<option value="'+p.id+'"'+(String(p.id)==String(f.p)?' selected':'')+'>'+esc(p.sku+' - '+p.nama)+'</option>').join('');
  const optL=DB.lok.map(l=>'<option value="'+l.id+'"'+(String(l.id)==String(f.l)?' selected':'')+'>'+esc(l.kode)+'</option>').join('');
  const aksi=adm
@@ -222,7 +225,7 @@ A.lb=e=>{
  if(!d||!s||d>s)return toast('Pilih periode yang valid. Tanggal awal tidak boleh setelah tanggal akhir.',1);
  RD=d;RS=s;
  A._rf={j:val('lj'),p:val('lp_rep'),l:val('ll'),q:$('#lq').value};
- if(U.role=='admin')toast('Laporan berhasil dibuat.');
+ toast('Laporan berhasil dibuat.');
  draw();
 };
 A.gen=e=>{
@@ -251,10 +254,11 @@ A.pdf=()=>{
  tambah('LAPORAN INVENTARIS - PASOLEX STORE',16,20);
  tambah('Periode: '+(RD||defRD())+' s/d '+RS);
  tambah('Transaksi: '+rows.length+'   Inbound: '+sm('Inbound')+'   Outbound: '+sm('Outbound')+'   Reject: '+sm('Reject'));
+ tambah('Selisih Opname: '+sgn(sm('Opname'))+'   Selisih Adjustment: '+sgn(sm('Adjustment')));
  tambah('');
- tambah(pad('Tanggal',10)+' '+pad('Jenis',8)+' '+pad('SKU',32)+' '+pad('Barang',18)+' '+pad('Rak',9)+'   Qty',9,14);
+ tambah(pad('Tanggal',10)+' '+pad('Jenis',10)+' '+pad('SKU',32)+' '+pad('Barang',16)+' '+pad('Rak',9)+'   Qty',9,14);
  tambah('-'.repeat(91),9,12);
- rows.forEach(x=>tambah(pad(x.d,10)+' '+pad(x.j,8)+' '+pad(x.sku,32)+' '+pad(x.n,18)+' '+pad(x.l,9)+' '+String(x.q).padStart(5,' '),9,12));
+ rows.forEach(x=>tambah(pad(x.d,10)+' '+pad(x.j,10)+' '+pad(x.sku,32)+' '+pad(x.n,16)+' '+pad(x.l,9)+' '+String(x.j=='Opname'||x.j=='Adjustment'?sgn(x.q):x.q).padStart(5,' '),9,12));
  pages.push(hal.splice(0));
  const kids=pages.map((_,i)=>(3+3*i)+' 0 R').join(' '),obj=[];
  obj[1]='<< /Type /Catalog /Pages 2 0 R >>';
