@@ -173,7 +173,7 @@ const repRows=()=>moves().filter(x=>{
  return true;
 }).map(x=>{
  const p=by(DB.produk,'id',x.p)||{},l=by(DB.lok,'id',x.l)||{};
- return {d:x.t.slice(5,10).split('-').reverse().join('/'),j:x.j,sku:p.sku||'-',n:p.nama||'-',l:l.kode||'-',q:x.q};
+ return {d:x.t.slice(0,10).split('-').reverse().join('/'),j:x.j,sku:p.sku||'-',n:p.nama||'-',l:l.kode||'-',q:x.q};
 });
 const repBody=()=>{
  const R=repRows(),sm=j=>R.filter(x=>x.j==j).reduce((a,x)=>a+x.q,0);
@@ -193,7 +193,7 @@ pg.rep=()=>{
  const optP=DB.produk.map(p=>'<option value="'+p.id+'"'+(String(p.id)==String(f.p)?' selected':'')+'>'+esc(p.sku+' - '+p.nama)+'</option>').join('');
  const optL=DB.lok.map(l=>'<option value="'+l.id+'"'+(String(l.id)==String(f.l)?' selected':'')+'>'+esc(l.kode)+'</option>').join('');
  const aksi=adm
-  ? '<label class=fmt>Format<select id=rfmt><option value=pdf>PDF</option><option value=excel>Excel</option></select></label><button type=button class=btn onclick="A.gen(event)">Generate Report</button>'
+  ? '<label class=fmt>Format<select id=rfmt onchange="A._fmt=this.value"><option value=pdf>PDF</option><option value=excel'+(A._fmt=='excel'?' selected':'')+'>Excel</option></select></label><button type=button class=btn onclick="A.gen(event)">Generate Report</button>'
   : '<button class=btn>Tampilkan</button>';
  return hdr('Laporan Inventaris',adm?'Filter dan export riwayat mutasi inventaris.':'Pantau riwayat mutasi inventaris pada periode yang dipilih.')
   +'<form class="inl noprint" style="flex-wrap:wrap;align-items:flex-end" onsubmit="A.lb(event)">'
@@ -229,15 +229,15 @@ A.gen=e=>{
  if(!d||!s||d>s)return toast('Pilih periode yang valid. Tanggal awal tidak boleh setelah tanggal akhir.',1);
  RD=d;RS=s;
  A._rf={j:val('lj'),p:val('lp_rep'),l:val('ll'),q:$('#lq').value};
- const fmt=val('rfmt')||'pdf';
+ const fmt=A._fmt=val('rfmt')||'pdf';
  draw();
- if(fmt==='pdf'){A.pdf();toast('Laporan PDF diunduh.')}
- else{if(!repRows().length)return toast('Tidak ada data pada filter ini.',1);A.csv();toast('Laporan Excel diunduh.')}
+ if(fmt==='pdf'){if(A.pdf())toast('Laporan PDF diunduh.')}
+ else{if(A.csv())toast('Laporan Excel diunduh.')}
 };
 A.rf=()=>{RD=defRD();RS=ymd(0);A._rf={j:'',l:'',p:'',q:''};toast('Filter laporan direset.');draw()};
 A.pdf=()=>{
  const rows=repRows();
- if(!rows.length)return toast('Tidak ada data pada filter ini.',1);
+ if(!rows.length){toast('Tidak ada data pada filter ini.',1);return false}
  const teks=s=>String(s??'').replace(/[^\x20-\x7E]/g,'?').replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
  const pad=(s,n)=>String(s).slice(0,n).padEnd(n,' ');
  const sm=j=>rows.filter(x=>x.j==j).reduce((a,x)=>a+x.q,0);
@@ -250,9 +250,9 @@ A.pdf=()=>{
  tambah('Periode: '+(RD||defRD())+' s/d '+RS);
  tambah('Transaksi: '+rows.length+'   Inbound: '+sm('Inbound')+'   Outbound: '+sm('Outbound')+'   Reject: '+sm('Reject'));
  tambah('');
- tambah(pad('Tanggal',10)+' '+pad('Jenis',10)+' '+pad('SKU',20)+' '+pad('Barang',18)+' '+pad('Rak',8)+' Qty',10,16);
- tambah('-'.repeat(72),10,12);
- rows.forEach(x=>tambah(pad(x.d,10)+' '+pad(x.j,10)+' '+pad(x.sku,20)+' '+pad(x.n,18)+' '+pad(x.l,8)+' '+x.q,9,12));
+ tambah(pad('Tanggal',10)+' '+pad('Jenis',8)+' '+pad('SKU',32)+' '+pad('Barang',18)+' '+pad('Rak',9)+'   Qty',9,14);
+ tambah('-'.repeat(91),9,12);
+ rows.forEach(x=>tambah(pad(x.d,10)+' '+pad(x.j,8)+' '+pad(x.sku,32)+' '+pad(x.n,18)+' '+pad(x.l,9)+' '+String(x.q).padStart(5,' '),9,12));
  pages.push(hal.splice(0));
  const kids=pages.map((_,i)=>(3+3*i)+' 0 R').join(' '),obj=[];
  obj[1]='<< /Type /Catalog /Pages 2 0 R >>';
@@ -261,7 +261,7 @@ A.pdf=()=>{
   const no=3+3*i,font=no+1,isi=no+2;
   const stream=p.map(l=>'BT /F1 '+l.s+' Tf 40 '+l.y+' Td ('+l.t+') Tj ET').join('\n');
   obj[no]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 '+font+' 0 R >> >> /Contents '+isi+' 0 R >>';
-  obj[font]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>';
+  obj[font]='<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>';
   obj[isi]='<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream';
  });
  let pdf='%PDF-1.4\n',off=[0];
@@ -272,18 +272,20 @@ A.pdf=()=>{
  pdf+='trailer\n<< /Size '+obj.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';
  const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob([pdf],{type:'application/pdf'}));
- a.download='laporan-inventaris.pdf';a.click();
+ a.download='laporan-inventaris-'+(RD||defRD())+'_'+RS+'.pdf';a.click();
+ return true;
 };
 A.csv=()=>{
  const r=repRows();
- if(!r.length)return toast('Tidak ada data pada filter ini.',1);
- const c='Tanggal,Jenis,SKU,Barang,Rak,Qty\n'+r.map(x=>[x.d,x.j,x.sku,'"'+String(x.n).replace(/"/g,'""')+'"',x.l,x.q].join(',')).join('\n');
+ if(!r.length){toast('Tidak ada data pada filter ini.',1);return false}
+ const c='﻿'+'Tanggal,Jenis,SKU,Barang,Rak,Qty\n'+r.map(x=>[x.d,x.j,x.sku,'"'+String(x.n).replace(/"/g,'""')+'"',x.l,x.q].join(',')).join('\n');
  try{
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([c],{type:'text/csv'}));
-  a.download='laporan-inventaris.csv';
+  a.download='laporan-inventaris-'+(RD||defRD())+'_'+RS+'.csv';
   a.click();
- }catch(e){toast('Export tidak didukung di tampilan ini.',1)}
+  return true;
+ }catch(e){toast('Export tidak didukung di tampilan ini.',1);return false}
 };
 
 function draw(){const r=$('#app');if(!U){r.innerHTML=loginV();return}
