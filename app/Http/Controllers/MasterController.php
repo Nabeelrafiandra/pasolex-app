@@ -116,6 +116,7 @@ class MasterController extends Controller
         }
 
         DB::transaction(function () use ($id) {
+            DB::table('batch_stok')->where('id_produk', $id)->delete();
             DB::table('stok_lokasi')->where('id_produk', $id)->delete(); // baris stok berisi 0
             DB::table('produk')->where('id_produk', $id)->delete();
         });
@@ -184,6 +185,7 @@ class MasterController extends Controller
             }
 
             DB::transaction(function () use ($id) {
+                DB::table('batch_stok')->where('id_lokasi', $id)->delete();
                 DB::table('stok_lokasi')->where('id_lokasi', $id)->delete();
                 DB::table('lokasi_rak')->where('id_lokasi', $id)->delete();
             });

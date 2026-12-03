@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 class DataController extends Controller
 {
     // Kolom yang harus berupa angka di JSON
-    private const INT_KEYS = ['id', 'p', 'l', 'q', 'k', 'f', 'sis', 'fis', 'sel'];
+    private const INT_KEYS = ['id', 'p', 'l', 'q', 'k', 'f', 'sis', 'fis', 'sel', 'qa', 'inb'];
 
     /**
      * Mengirim seluruh data yang dibutuhkan dashboard dalam satu permintaan.
@@ -43,6 +43,13 @@ class DataController extends Controller
 
             'stok' => DB::table('stok_lokasi')
                 ->select('id_produk as p', 'id_lokasi as l', 'qty as q')->get()
+                ->map(fn ($r) => $this->baris($r))->all(),
+
+            // Batch stok untuk FIFO per rak (paling lama di atas)
+            'batch' => DB::table('batch_stok')
+                ->select('id_batch as id', 'id_produk as p', 'id_lokasi as l', 'id_inbound as inb',
+                    'tgl_masuk as t', 'qty_awal as qa', 'qty_sisa as q', 'sumber as src')
+                ->orderBy('tgl_masuk')->orderBy('id_batch')->get()
                 ->map(fn ($r) => $this->baris($r))->all(),
 
             'inbound' => $this->mutasi('inbound', 'id_inbound'),
