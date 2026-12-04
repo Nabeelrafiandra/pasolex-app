@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 class DataController extends Controller
 {
     // Kolom yang harus berupa angka di JSON
-    private const INT_KEYS = ['id', 'p', 'l', 'q', 'k', 'f', 'sis', 'fis', 'sel', 'qa', 'inb'];
+    private const INT_KEYS = ['id', 'p', 'l', 'q', 'k', 'f', 'sis', 'fis', 'sel', 'qa', 'inb', 'b'];
 
     /**
      * Mengirim seluruh data yang dibutuhkan dashboard dalam satu permintaan.
@@ -58,12 +58,14 @@ class DataController extends Controller
                 'barang_rusak.id_kategori_rusak as k',
                 'barang_rusak.id_tindak_lanjut as f',
                 'barang_rusak.keterangan as ket',
+                'barang_rusak.id_batch as b',
             ]),
 
             'adj' => DB::table('stock_opname')
                 ->join('staff_gudang as s', 's.id_staff_gudang', '=', 'stock_opname.id_staff_gudang')
                 ->select(
                     'stock_opname.id_opname as id', 'stock_opname.id_produk as p', 'stock_opname.id_lokasi as l',
+                    'stock_opname.id_batch as b',
                     'stock_opname.stok_sistem as sis', 'stock_opname.stok_fisik as fis', 'stock_opname.selisih as sel',
                     'stock_opname.alasan', 'stock_opname.tanggal as t', 's.nama_lengkap as petugas'
                 )

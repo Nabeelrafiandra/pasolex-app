@@ -61,6 +61,5 @@ Route::prefix('mobile')
             Route::post('/outbound', [MobileController::class, 'outbound']);
             Route::post('/rusak', [MobileController::class, 'rusak']);
             Route::post('/opname', [MobileController::class, 'opname']);
-            Route::post('/adjustment', [MobileController::class, 'adjustment']);
         });
     });

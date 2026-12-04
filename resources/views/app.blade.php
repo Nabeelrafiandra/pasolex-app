@@ -148,19 +148,30 @@ const wc=n=>({navy:'#2a4d86',hitam:'#1d2433',putih:'#d9dde6','abu-abu':'#8a93a5'
 const stokTab=()=>{const rows=DB.produk.filter(p=>(p.sku+p.nama).toLowerCase().includes(Q.toLowerCase())&&(!SF||stat(p.id)[0]==SF));
  return tbl(['PRODUK / SKU','LOKASI RAK','TERSEDIA','STATUS','DIPERBARUI'],rows.map(p=>{const ls=DB.stok.filter(s=>s.p==p.id&&s.q>0).sort((a,b)=>b.q-a.q),[st,c]=stat(p.id),w=by(DB.warna,'id',p.w).n;
  return [`<span class=av style="--c:${wc(w)}"></span><span class=pn><b>${esc(p.nama)}</b><small>${esc(p.sku)} · ${esc(w)} · ${esc(by(DB.ukuran,'id',p.u).n)}</small></span>`,ls.length?esc(by(DB.lok,'id',ls[0].l).kode)+(ls.length>1?` +${ls.length-1}`:''):'-',`<b style="${tot(p.id)==0?'color:var(--bad)':''}">${tot(p.id)}</b>`,`<span class="pill ${c}">${st}</span>`,lastT(p.id)?fd(lastT(p.id)):'-']}))};
-const rusakTab=()=>`<h3>Riwayat Barang Rusak</h3><p class=sub style="margin-bottom:8px">Dicatat oleh staff gudang.</p>${tbl(['Tanggal','Produk','Rak','Qty','Jenis Kerusakan','Tindak Lanjut','Petugas'],DB.rusak.slice().reverse().map(x=>[fd(x.t),esc(pn(x.p)),esc(by(DB.lok,'id',x.l).kode),x.q,esc(by(DB.kategori,'id',x.k).n),esc(by(DB.tindak,'id',x.f).n),esc(x.by)]))}`;
-const jAdj=a=>String(a.alasan||'').startsWith('Adjustment: ')?'Adjustment':'Opname';
-const alAdj=a=>String(a.alasan||'').replace(/^Adjustment: /,'');
-const opTab=()=>`<h3>Riwayat Stock Opname &amp; Adjustment</h3><p class=sub style="margin-bottom:8px">Opname = hasil hitung fisik (stok diganti sesuai hitungan). Adjustment = koreksi manual tambah/kurang dengan alasan wajib.</p>${tbl(['Tanggal','Jenis','Produk','Rak','Stok Sistem','Stok Sesudah','Selisih','Alasan','Petugas'],DB.adj.slice().reverse().map(a=>[fd(a.t),jAdj(a),esc(pn(a.p)),esc(by(DB.lok,'id',a.l).kode),a.sis,a.fis,`<b style="color:${a.sel<0?'var(--bad)':a.sel>0?'var(--ok)':'inherit'}">${a.sel>0?'+':''}${a.sel}</b>`,esc(alAdj(a)||'-'),esc(a.by)]))}`;
+/* kode batch di QR: id 123 -> B000123; isi QR: B000123|SKU|YYYY-MM-DD */
+const kb=id=>'B'+String(id).padStart(6,'0');
+const bLbl=id=>{if(!id)return '-';const b=by(DB.batch||[],'id',id);return kb(id)+(b?`<small style="display:block;color:var(--mute)">masuk ${fdt(b.t).slice(0,10)}</small>`:'')};
+const rusakTab=()=>`<h3>Riwayat Barang Rusak</h3><p class=sub style="margin-bottom:8px">Dicatat oleh staff gudang. Kolom Batch menunjukkan barang dari tanggal masuk mana yang rusak.</p>${tbl(['Tanggal','Produk','Rak','Batch','Qty','Jenis Kerusakan','Tindak Lanjut','Keterangan','Petugas'],DB.rusak.slice().reverse().map(x=>[fd(x.t),esc(pn(x.p)),esc(by(DB.lok,'id',x.l).kode),bLbl(x.b),x.q,esc(by(DB.kategori,'id',x.k).n),esc(by(DB.tindak,'id',x.f).n),esc(x.ket||'-'),esc(x.by)]))}`;
+/* fitur Adjustment sudah digabung ke Stock Opname; data adjustment lama tetap tampil sebagai opname */
+const jAdj=a=>'Opname';
+const opTab=()=>`<h3>Riwayat Stock Opname</h3><p class=sub style="margin-bottom:8px">Hitung fisik per rak dan per batch oleh staff gudang. Stok batch diganti sesuai hasil hitung; catatan wajib diisi bila ada selisih.</p>${tbl(['Tanggal','Produk','Rak','Batch','Stok Sistem','Stok Fisik','Selisih','Catatan','Petugas'],DB.adj.slice().reverse().map(a=>[fdt(a.t),esc(pn(a.p)),esc(by(DB.lok,'id',a.l).kode),bLbl(a.b),a.sis,a.fis,`<b style="color:${a.sel<0?'var(--bad)':a.sel>0?'var(--ok)':'inherit'}">${a.sel>0?'+':''}${a.sel}</b>`,esc(a.alasan||'-'),esc(a.by)]))}`;
 /* batch stok FIFO: urutan 1 = diambil lebih dulu di rak itu */
 let BH=0,BQ='';
-const SRC={inbound:'Barang Masuk',opname:'Opname (+)',adjustment:'Adjustment (+)',awal:'Stok Awal'};
+const SRC={inbound:'Barang Masuk',opname:'Opname (+)',adjustment:'Adjustment (data lama)',awal:'Stok Awal'};
 const fdt=t=>{const d=String(t||'');return d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4)+' '+d.slice(11,16):'-'};
-const batchRows=()=>{const ur={};return (DB.batch||[]).filter(b=>BH||b.q>0).filter(b=>(pn(b.p)+' '+(by(DB.produk,'id',b.p).sku||'')).toLowerCase().includes(BQ.toLowerCase()))
+const batchRows=()=>{const ur={};return (DB.batch||[]).filter(b=>BH||b.q>0).filter(b=>(kb(b.id)+' '+pn(b.p)+' '+(by(DB.produk,'id',b.p).sku||'')).toLowerCase().includes(BQ.toLowerCase()))
  .sort((a,b)=>a.p-b.p||a.l-b.l||String(a.t).localeCompare(String(b.t))||a.id-b.id)
- .map(b=>{const k=b.p+'-'+b.l,n=b.q>0?(ur[k]=(ur[k]||0)+1):0;return [esc(pn(b.p))+`<small style="display:block;color:var(--mute)">${esc(by(DB.produk,'id',b.p).sku||'')}</small>`,esc(by(DB.lok,'id',b.l).kode),fdt(b.t),esc(SRC[b.src]||b.src),b.qa,`<b style="${b.q==0?'color:var(--mute)':''}">${b.q}</b>`,n==1?'<span class="pill ok">1 · ambil dulu</span>':n?n:'<span class=pill>habis</span>']})};
-const batchTab=()=>`<h3>Batch Stok (FIFO per rak)</h3><p class=sub style="margin-bottom:8px">Setiap barang masuk menjadi satu batch. Barang keluar, rusak, dan pengurangan stok selalu mengambil batch paling lama di rak tersebut lebih dulu (First In First Out).</p><div class=tools><input placeholder="Cari produk atau SKU..." value="${esc(BQ)}" oninput="BQ=this.value;$('#bt').innerHTML=tbl(BCOL,batchRows())"><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type=checkbox ${BH?'checked':''} onchange="BH=this.checked?1:0;$('#bt').innerHTML=tbl(BCOL,batchRows())" style="width:auto">Tampilkan batch yang sudah habis</label></div><div id=bt>${tbl(BCOL,batchRows())}</div>`;
-const BCOL=['Produk','Rak','Tanggal Masuk','Sumber','Qty Awal','Sisa','Urutan FIFO'];
+ .map(b=>{const k=b.p+'-'+b.l,n=b.q>0?(ur[k]=(ur[k]||0)+1):0;return [`<b>${kb(b.id)}</b>`,esc(pn(b.p))+`<small style="display:block;color:var(--mute)">${esc(by(DB.produk,'id',b.p).sku||'')}</small>`,esc(by(DB.lok,'id',b.l).kode),fdt(b.t),esc(SRC[b.src]||b.src),b.qa,`<b style="${b.q==0?'color:var(--mute)':''}">${b.q}</b>`,n==1?'<span class="pill ok">1 · ambil dulu</span>':n?n:'<span class=pill>habis</span>',`<button class=lk onclick="A.qr(${b.id})">Cetak QR</button>`]})};
+const batchTab=()=>`<h3>Batch Stok (FIFO per rak)</h3><p class=sub style="margin-bottom:8px">Setiap barang masuk menjadi satu batch dengan QR Code sendiri (isi: kode batch, SKU, tanggal masuk). Barang yang sama dengan tanggal masuk berbeda punya QR berbeda, sehingga saat di-scan aplikasi gudang tahu tanggal masuknya. Barang keluar mengambil batch paling lama di rak tersebut lebih dulu (First In First Out).</p><div class=tools><input placeholder="Cari produk atau SKU..." value="${esc(BQ)}" oninput="BQ=this.value;$('#bt').innerHTML=tbl(BCOL,batchRows())"><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type=checkbox ${BH?'checked':''} onchange="BH=this.checked?1:0;$('#bt').innerHTML=tbl(BCOL,batchRows())" style="width:auto">Tampilkan batch yang sudah habis</label></div><div id=bt>${tbl(BCOL,batchRows())}</div>`;
+const BCOL=['Kode Batch','Produk','Rak','Tanggal Masuk','Sumber','Qty Awal','Sisa','Urutan FIFO','QR'];
+/* cetak label QR per batch (satu label per pcs) */
+A.qr=id=>{const b=by(DB.batch,'id',id);if(!b)return;const p=by(DB.produk,'id',b.p)||{};
+ modal('Cetak QR '+kb(id),`<p class=sub style="margin:0 0 12px">${esc(pn(b.p))} · Rak ${esc(by(DB.lok,'id',b.l).kode)} · masuk ${fdt(b.t)}<br>Isi QR: <code>${esc(kb(id)+'|'+p.sku+'|'+String(b.t).slice(0,10))}</code></p><form onsubmit="A.qr2(event,${id})">${fld('qn','Jumlah label (1 label per pcs)','number',0,b.q||b.qa)}<button class=btn>Cetak</button> <button type=button class=lk onclick="A.close()">Batal</button></form>`)};
+A.qr2=(e,id)=>{e.preventDefault();const n=Math.min(500,Math.max(1,parseInt(val('qn'))||1)),b=by(DB.batch,'id',id),p=by(DB.produk,'id',b.p)||{},isi=kb(id)+'|'+p.sku+'|'+String(b.t).slice(0,10);
+ const w=window.open('','_blank');if(!w)return toast('Pop-up diblokir browser. Izinkan pop-up untuk situs ini lalu coba lagi.',1);
+ const lbl=`<div class=l><div class=q></div><div class=t><b>${esc(kb(id))}</b><span>${esc(p.sku)}</span><span>${esc(pn(b.p))}</span><span>Rak ${esc(by(DB.lok,'id',b.l).kode)} · Masuk ${fdt(b.t).slice(0,10)}</span></div></div>`;
+ w.document.write(`<!doctype html><html><head><meta charset=utf-8><title>QR ${esc(kb(id))}</title><style>body{font-family:Arial,sans-serif;margin:8mm}.g{display:flex;flex-wrap:wrap;gap:3mm}.l{width:60mm;height:30mm;border:1px dashed #999;display:flex;gap:2mm;padding:2mm;box-sizing:border-box;break-inside:avoid}.q svg{width:26mm;height:26mm}.t{display:flex;flex-direction:column;font-size:8pt;overflow:hidden}.t b{font-size:11pt}@media print{.np{display:none}}</style></head><body><p class=np>${n} label · isi QR: ${esc(isi)} <button onclick=print()>Print</button></p><div class=g>${lbl.repeat(n)}</div><script src="${location.origin}/js/qrcode.js"><\/script><script>var q=qrcode(0,'M');q.addData(${JSON.stringify(isi)});q.make();var s=q.createSvgTag({cellSize:4,margin:0});document.querySelectorAll('.q').forEach(function(e){e.innerHTML=s});setTimeout(print,300)<\/script></body></html>`);
+ w.document.close();A.close()};
 pg.inv=()=>{const ps=DB.produk,low=ps.filter(p=>stat(p.id)[0]=='Menipis').length,out=ps.filter(p=>stat(p.id)[0]=='Habis').length;
  const tab=(k,l)=>`<button class="${IT==k?'on':''}" onclick="IT='${k}';draw()">${l}</button>`;
  return hdr('Inventory','Pantau stok, lokasi, dan ketersediaan barang secara real-time.')+
@@ -172,7 +183,7 @@ A.hint=()=>{};
 A._rf={j:'',l:'',p:'',q:''};
 const defRD=()=>moves().reduce((m,x)=>x.t.slice(0,10)<m?x.t.slice(0,10):m,ymd(0));
 const repSrc=()=>[...moves(),...DB.adj.map(a=>({p:a.p,l:a.l,t:a.t,q:+a.sel,j:jAdj(a)}))];
-const JENIS=['Inbound','Outbound','Reject','Opname','Adjustment'];
+const JENIS=['Inbound','Outbound','Reject','Opname'];
 const sgn=n=>n>0?'+'+n:String(n);
 const repRows=()=>repSrc().filter(x=>{
  const d=x.t.slice(0,10),f=A._rf;
@@ -194,10 +205,10 @@ const repBody=()=>{
  return '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">'
   +'<h3 style="margin:0">Inventory Movement Preview</h3>'
   +'<span class=sub style="margin:0">Menampilkan '+R.length+' transaksi</span></div>'
-  +'<div class="stats s3 s5" style="margin:8px 0">'
-  +JENIS.map(j=>'<div class=st><small>'+j+'</small><b>'+(j=='Opname'||j=='Adjustment'?sgn(sm(j)):sm(j))+'</b><small>'+(j=='Opname'||j=='Adjustment'?'selisih pcs':'pcs')+'</small></div>').join('')+'</div>'
+  +'<div class="stats" style="margin:8px 0">'
+  +JENIS.map(j=>'<div class=st><small>'+j+'</small><b>'+(j=='Opname'?sgn(sm(j)):sm(j))+'</b><small>'+(j=='Opname'?'selisih pcs':'pcs')+'</small></div>').join('')+'</div>'
   +tbl(['Tanggal','Jenis Mutasi','SKU','Barang','Lokasi Rak','Qty'],
-   R.map(x=>[x.d,'<span style="'+(x.j=='Reject'?'color:var(--bad)':'')+'">'+x.j+'</span>',x.sku,esc(x.n),x.l,(x.j=='Opname'||x.j=='Adjustment')?sgn(x.q):x.q]));
+   R.map(x=>[x.d,'<span style="'+(x.j=='Reject'?'color:var(--bad)':'')+'">'+x.j+'</span>',x.sku,esc(x.n),x.l,x.j=='Opname'?sgn(x.q):x.q]));
 };
 pg.rep=()=>{
  const adm=U.role=='admin'||U.role=='pemilik',f=A._rf;
@@ -261,11 +272,11 @@ A.pdf=()=>{
  tambah('LAPORAN INVENTARIS - PASOLEX STORE',16,20);
  tambah('Periode: '+(RD||defRD())+' s/d '+RS);
  tambah('Transaksi: '+rows.length+'   Inbound: '+sm('Inbound')+'   Outbound: '+sm('Outbound')+'   Reject: '+sm('Reject'));
- tambah('Selisih Opname: '+sgn(sm('Opname'))+'   Selisih Adjustment: '+sgn(sm('Adjustment')));
+ tambah('Selisih Opname: '+sgn(sm('Opname')));
  tambah('');
  tambah(pad('Tanggal',10)+' '+pad('Jenis',10)+' '+pad('SKU',32)+' '+pad('Barang',16)+' '+pad('Rak',9)+'   Qty',9,14);
  tambah('-'.repeat(91),9,12);
- rows.forEach(x=>tambah(pad(x.d,10)+' '+pad(x.j,10)+' '+pad(x.sku,32)+' '+pad(x.n,16)+' '+pad(x.l,9)+' '+String(x.j=='Opname'||x.j=='Adjustment'?sgn(x.q):x.q).padStart(5,' '),9,12));
+ rows.forEach(x=>tambah(pad(x.d,10)+' '+pad(x.j,10)+' '+pad(x.sku,32)+' '+pad(x.n,16)+' '+pad(x.l,9)+' '+String(x.j=='Opname'?sgn(x.q):x.q).padStart(5,' '),9,12));
  pages.push(hal.splice(0));
  const kids=pages.map((_,i)=>(3+3*i)+' 0 R').join(' '),obj=[];
  obj[1]='<< /Type /Catalog /Pages 2 0 R >>';
